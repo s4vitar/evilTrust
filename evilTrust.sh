@@ -22,7 +22,9 @@ function ctrl_c(){
 	sleep 3; ifconfig wlan0mon down 2>/dev/null; sleep 1
 	iwconfig wlan0mon mode monitor 2>/dev/null; sleep 1
 	ifconfig wlan0mon up 2>/dev/null; airmon-ng stop wlan0mon > /dev/null 2>&1; sleep 1
-	tput cnorm; service network-manager restart
+	tput cnorm; 
+
+	restart_network_manager
 	exit 0
 }
 
@@ -108,7 +110,9 @@ function startAttack(){
 	echo -ne "${yellowColour}[*]${endColour}${grayColour} Canal a utilizar (1-12):${endColour} " && read use_channel; tput civis
 	echo -e "\n${redColour}[!] Matando todas las conexiones...${endColour}\n"
 	sleep 2
-	killall network-manager hostapd dnsmasq wpa_supplicant dhcpd > /dev/null 2>&1
+
+	stop_network_manager
+	killall NetworkManager network-manager hostapd dnsmasq wpa_supplicant dhcpd > /dev/null 2>&1
 	sleep 5
 
 	echo -e "interface=$choosed_interface\n" > hostapd.conf
@@ -269,11 +273,13 @@ function guiMode(){
 	whiptail --title "evilTrust - by S4vitar" --msgbox "Perfecto, voy a crearte unos archivos de configuración para desplegar el ataque..." 8 78
 
 	tput civis; echo -e "\n${yellowColour}[*]${endColour}${grayColour} Configurando... (Este proceso tarda unos segundos)${endColour}"
-        sleep 2
-        killall network-manager hostapd dnsmasq wpa_supplicant dhcpd > /dev/null 2>&1
-        sleep 5
-
-        echo -e "interface=$choosed_interface\n" > hostapd.conf
+    
+	sleep 2
+	stop_network_manager
+	killall NetworkManager network-manager hostapd dnsmasq wpa_supplicant dhcpd > /dev/null 2>&1
+	sleep 5 
+        
+		echo -e "interface=$choosed_interface\n" > hostapd.conf
         echo -e "driver=nl80211\n" >> hostapd.conf
         echo -e "ssid=$use_ssid\n" >> hostapd.conf
         echo -e "hw_mode=g\n" >> hostapd.conf
@@ -353,6 +359,31 @@ function guiMode(){
                 popd > /dev/null 2>&1; getCredentials
         fi
 }
+
+
+# ------------------------------------------------------------------------------
+# Description: Dynamically handle NetworkManager service name across modern
+#              (NetworkManager.service) and legacy (network-manager.service)
+#              Debian/Kali systems, and restore connectivity on exit (Ctrl+C).
+# Author:      Válber César <valbercesar@gmail.com>
+# Date:        2026-12-15
+# ------------------------------------------------------------------------------
+function stop_network_manager(){
+	if systemctl list-unit-files | grep -q "^NetworkManager.service"; then
+		systemctl stop NetworkManager > /dev/null 2>&1
+	elif systemctl list-unit-files | grep -q "^network-manager.service"; then
+		service network-manager stop > /dev/null 2>&1
+	fi
+}
+
+function restart_network_manager(){
+	if systemctl list-unit-files | grep -q "^NetworkManager.service"; then
+		systemctl restart NetworkManager > /dev/null 2>&1
+	elif systemctl list-unit-files | grep -q "^network-manager.service"; then
+		service network-manager restart > /dev/null 2>&1
+	fi
+}
+# ------------------------------------------------------------------------------
 
 # Main Program
 
